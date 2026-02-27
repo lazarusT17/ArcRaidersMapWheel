@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ARC Raiders – Map Wheel</title>
+
+  <!-- Fully offline: put jquery-3.7.1.min.js beside this file -->
+  <script src="./jquery-4.0.0.min.js"></script>
+
+  <!-- Optional CDN fallback (remove for TRUE offline) -->
+  <script>
+    if (!window.jQuery) {
+      var s = document.createElement('script');
+      s.src = "https://code.jquery.com/jquery-4.0.0.min.js";
+      s.crossOrigin = "anonymous";
+      document.head.appendChild(s);
+    }
+  </script>
+
+  <style>
+    :root{
+      --bg: #0b0f17;
+      --panel: rgba(255,255,255,.06);
+      --panel2: rgba(255,255,255,.08);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.70);
+      --ring: rgba(255,255,255,.12);
+      --accent: #7cf7d4;
+      --danger: #ff5d7a;
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      background:
+        radial-gradient(1200px 900px at 20% 10%, rgba(124,247,212,.12), transparent 60%),
+        radial-gradient(900px 700px at 85% 25%, rgba(120,150,255,.12), transparent 55%),
+        radial-gradient(800px 700px at 60% 90%, rgba(255,93,122,.10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 24px;
+    }
+
+    .app{
+      width:min(1100px, 100%);
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px){
+      .app{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.05));
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      justify-content:space-between;
+      gap: 10px;
+      align-items:center;
+    }
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+    }
+    .title h1{
+      margin:0;
+      font-size: 16px;
+      letter-spacing:.2px;
+      font-weight: 750;
+    }
+    .title p{
+      margin:0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height:1.2;
+    }
+
+    .hint{
+      font-size:12px;
+      color: var(--muted);
+      padding: 8px 10px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .wheelWrap{
+      padding: 18px;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items:center;
+      justify-items:center;
+    }
+
+    .wheelStage{
+      width: min(520px, 100%);
+      aspect-ratio: 1 / 1;
+      position:relative;
+      display:grid;
+      place-items:center;
+    }
+
+    canvas#wheel{
+      width: 100%;
+      height: 100%;
+      display:block;
+      border-radius: 50%;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: 0 25px 90px rgba(0,0,0,.55);
+    }
+
+    .pointer{
+      position:absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-bottom: 24px solid var(--accent);
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.55));
+      z-index: 3;
+    }
+
+    .centerCap{
+      position:absolute;
+      width: 26%;
+      aspect-ratio: 1/1;
+      border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.22), rgba(255,255,255,.08));
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 18px 55px rgba(0,0,0,.50);
+      display:grid;
+      place-items:center;
+      text-align:center;
+      padding: 10px;
+      pointer-events:none;
+    }
+    .centerCap .capTxt{
+      font-size: 12px;
+      color: rgba(255,255,255,.85);
+      line-height: 1.1;
+      user-select:none;
+    }
+    .centerCap .capTxt b{
+      display:block;
+      font-size: 13px;
+      letter-spacing:.2px;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+
+    .controls{
+      width: min(520px, 100%);
+      display:grid;
+      gap: 10px;
+    }
+    .row{
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content: space-between;
+    }
+
+    button{
+      appearance:none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      cursor:pointer;
+      transition: transform .06s ease, background .18s ease, border-color .18s ease;
+      user-select:none;
+    }
+    button:hover{ background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); }
+    button:active{ transform: translateY(1px) scale(.995); }
+    button.primary{
+      background: linear-gradient(180deg, rgba(124,247,212,.22), rgba(124,247,212,.10));
+      border-color: rgba(124,247,212,.30);
+    }
+    button.primary:hover{ background: linear-gradient(180deg, rgba(124,247,212,.26), rgba(124,247,212,.12)); }
+    button.danger{
+      background: linear-gradient(180deg, rgba(255,93,122,.20), rgba(255,93,122,.08));
+      border-color: rgba(255,93,122,.28);
+    }
+    button.small{
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .pill{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      padding: 10px 12px;
+      border-radius: 14px;
+      flex: 1 1 auto;
+      min-width: 220px;
+    }
+    .pill label{
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    .pill input[type="range"]{
+      width: 100%;
+    }
+    .pill .val{
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      min-width: 38px;
+      text-align:right;
+    }
+
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      cursor:pointer;
+      user-select:none;
+      flex: 1 1 auto;
+      min-width: 220px;
+    }
+    .toggle input{ transform: scale(1.1); }
+    .toggle span{
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .result{
+      width:min(520px, 100%);
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(0,0,0,.25);
+      border: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .result .left{
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .result .k{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .result .v{
+      font-size: 16px;
+      font-weight: 850;
+      letter-spacing: .2px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .badge{
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.85);
+      white-space:nowrap;
+    }
+
+    .side{
+      padding: 16px 18px 18px;
+      display:grid;
+      gap: 12px;
+    }
+    .section{
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      overflow:hidden;
+    }
+    .section .shd{
+      padding: 12px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+    }
+    .section .shd b{ font-size: 13px; }
+    .section .shd small{ color: var(--muted); }
+    .weights{
+      padding: 10px 12px 12px;
+      display:grid;
+      gap: 10px;
+    }
+
+    .wrow{
+      display:grid;
+      grid-template-columns: 1fr 110px 46px;
+      gap: 10px;
+      align-items:center;
+    }
+    .wrow .name{
+      font-size: 12px;
+      color: rgba(255,255,255,.88);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .wrow input[type="range"]{ width: 100%; }
+    .wrow .num{
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-align:right;
+      color: rgba(255,255,255,.85);
+    }
+
+    .note{
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    a{ color: var(--accent); text-decoration:none; }
+    a:hover{ text-decoration:underline; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT: Wheel -->
+    <div class="card">
+      <div class="hd">
+        <div class="title">
+          <h1>ARC Raiders – Random Map Wheel</h1>
+          <p>Click slices to “pin” a selection. Press <b>Space</b> to spin.</p>
+        </div>
+        <div class="hint">Offline • jQuery • Canvas</div>
+      </div>
+
+      <div class="wheelWrap">
+        <div class="wheelStage">
+          <div class="pointer" aria-hidden="true"></div>
+          <canvas id="wheel" width="900" height="900" aria-label="Map wheel"></canvas>
+          <div class="centerCap">
+            <div class="capTxt">
+              <b>SPIN</b>
+              ARC Raiders
+            </div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="row">
+            <button class="primary" id="spinBtn">Spin</button>
+            <button class="small" id="resetBtn" title="Clears pinned selection and last result exclusion">Reset</button>
+            <button class="small danger" id="randomizeColorsBtn" title="Change slice colors">Colors</button>
+          </div>
+
+          <div class="row">
+            <div class="pill">
+              <label for="duration">Spin duration</label>
+              <input type="range" id="duration" min="2" max="10" step="0.5" value="5" />
+              <div class="val"><span id="durationVal">5.0</span>s</div>
+            </div>
+
+            <label class="toggle" title="Avoid repeating the same map twice in a row">
+              <input type="checkbox" id="excludeLast" checked />
+              <span>Exclude last result</span>
+            </label>
+          </div>
+
+          <div class="result" role="status" aria-live="polite">
+            <div class="left">
+              <div class="k">Result</div>
+              <div class="v" id="resultName">—</div>
+            </div>
+            <div class="badge" id="resultMeta">Ready</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Weights & info -->
+    <div class="card">
+      <div class="hd">
+        <div class="title">
+          <h1>Odds & Controls</h1>
+          <p>Adjust weights (higher = more likely). Default is equal.</p>
+        </div>
+        <div class="hint">Tip: click a slice to pin</div>
+      </div>
+
+      <div class="side">
+        <div class="section">
+          <div class="shd">
+            <b>Map Weights</b>
+            <small id="totalWeightLabel">Total: 5</small>
+          </div>
+          <div class="weights" id="weights"></div>
+          <div class="note">
+            <b>How it works:</b> The wheel visually stays equal slices, but the
+            selection is weighted. If you want the wheel slices to scale by weight too,
+            say so and I’ll switch it.
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="shd">
+            <b>Pin / Force Select</b>
+            <small>Optional</small>
+          </div>
+          <div class="note">
+            Click a wheel slice to <b>pin</b> it (your next spin will land there).
+            Click again to unpin. Reset clears pin.
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="shd">
+            <b>Keyboard</b>
+            <small>Accessibility</small>
+          </div>
+          <div class="note">
+            <b>Space</b> / <b>Enter</b> = Spin<br/>
+            <b>R</b> = Reset<br/>
+            <b>C</b> = Colors
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  function whenJQ(cb){
+    if (window.jQuery) return cb();
+    setTimeout(function(){ whenJQ(cb); }, 30);
+  }
+
+  whenJQ(function(){
+    const $ = window.jQuery;
+
+    const maps = [
+      { id: "dam",    name: "Dam Battlegrounds", weight: 1 },
+      { id: "buried", name: "Buried City",       weight: 1 },
+      { id: "space",  name: "Spacesport",        weight: 1 },
+      { id: "blue",   name: "The blue gate",     weight: 1 },
+      { id: "stella", name: "Stella Montis",     weight: 1 }
+    ];
+
+    let pinnedId = null;
+    let lastResultId = null;
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    const cx = W/2, cy = H/2;
+    const outerR = Math.min(W,H) * 0.46;
+    const innerR = outerR * 0.18;
+    let rotation = 0;
+    let spinning = false;
+
+    let palette = ["#7CF7D4", "#7A9BFF", "#FF5D7A", "#F7C27C", "#B77CFF"];
+    function shuffle(arr){
+      for (let i=arr.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]] = [arr[j],arr[i]];
+      }
+      return arr;
+    }
+
+    function renderWeights(){
+      const $wrap = $("#weights").empty();
+      maps.forEach((m) => {
+        const $row = $(`
+          <div class="wrow" data-id="${m.id}">
+            <div class="name">${m.name}</div>
+            <input type="range" min="0" max="10" step="1" value="${m.weight}" aria-label="Weight for ${m.name}" />
+            <div class="num">${m.weight}</div>
+          </div>
+        `);
+        $row.find("input").on("input change", function(){
+          m.weight = parseInt(this.value, 10);
+          $row.find(".num").text(m.weight);
+          updateTotalWeight();
+        });
+        $wrap.append($row);
+      });
+      updateTotalWeight();
+    }
+
+    function updateTotalWeight(){
+      const total = maps.reduce((a,m)=>a + Math.max(0, m.weight), 0);
+      $("#totalWeightLabel").text(`Total: ${total}`);
+    }
+
+    function hexToRgba(hex, a){
+      const h = hex.replace("#","");
+      const r = parseInt(h.slice(0,2),16);
+      const g = parseInt(h.slice(2,4),16);
+      const b = parseInt(h.slice(4,6),16);
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
+      const words = text.split(" ");
+      let line = "";
+      const lines = [];
+      for (let n=0; n<words.length; n++){
+        const testLine = line ? (line + " " + words[n]) : words[n];
+        if (ctx.measureText(testLine).width > maxWidth && line){
+          lines.push(line);
+          line = words[n];
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) lines.push(line);
+
+      const finalLines = lines.slice(0, maxLines);
+      const totalH = finalLines.length * lineHeight;
+      let yy = y - totalH/2 + lineHeight/2;
+
+      finalLines.forEach(l => {
+        ctx.fillText(l, x, yy);
+        yy += lineHeight;
+      });
+
+      if (lines.length > maxLines){
+        const lastIdx = maxLines - 1;
+        let ell = finalLines[lastIdx];
+        while (ctx.measureText(ell + "…").width > maxWidth && ell.length > 0){
+          ell = ell.slice(0, -1);
+        }
+        finalLines[lastIdx] = ell + "…";
+        yy = y - totalH/2 + lineHeight/2 + lineHeight*lastIdx;
+        ctx.clearRect(x - maxWidth/2 - 4, yy - lineHeight/2 - 4, maxWidth + 8, lineHeight + 8);
+        ctx.fillText(finalLines[lastIdx], x, yy);
+      }
+    }
+
+    function drawWheel(){
+      ctx.clearRect(0,0,W,H);
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      ctx.beginPath();
+      ctx.arc(0,0,outerR+12,0,Math.PI*2);
+      ctx.strokeStyle = "rgba(255,255,255,.08)";
+      ctx.lineWidth = 20;
+      ctx.stroke();
+
+      const n = maps.length;
+      const slice = (Math.PI * 2) / n;
+
+      for (let i=0;i<n;i++){
+        const start = rotation + i*slice;
+        const end = start + slice;
+
+        ctx.beginPath();
+        ctx.moveTo(0,0);
+        ctx.arc(0,0,outerR,start,end);
+        ctx.closePath();
+        ctx.fillStyle = hexToRgba(palette[i % palette.length], 0.26);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,.10)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const mid = (start+end)/2;
+        ctx.save();
+        ctx.rotate(mid);
+        ctx.translate(outerR*0.62, 0);
+
+        const isPinned = (pinnedId === maps[i].id);
+        ctx.fillStyle = isPinned ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.88)";
+        ctx.font = `700 30px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        drawWrappedText(ctx, maps[i].name, 0, 0, 270, 34, 2);
+        ctx.restore();
+
+        if (pinnedId === maps[i].id){
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0,0,outerR-6,start,end);
+          ctx.strokeStyle = "rgba(124,247,212,.55)";
+          ctx.lineWidth = 10;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      ctx.beginPath();
+      ctx.arc(0,0,outerR*0.22,0,Math.PI*2);
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.10)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0,0,innerR,0,Math.PI*2);
+      ctx.strokeStyle = "rgba(255,255,255,.10)";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function weightedPick(excludeId){
+      const pool = maps.filter(m => m.weight > 0).filter(m => !excludeId || m.id !== excludeId);
+      if (pool.length === 0) return null;
+
+      const total = pool.reduce((a,m)=>a+m.weight,0);
+      let r = Math.random() * total;
+      for (const m of pool){
+        r -= m.weight;
+        if (r <= 0) return m;
+      }
+      return pool[pool.length - 1];
+    }
+
+    function currentIndexAtPointer(){
+      const n = maps.length;
+      const slice = (Math.PI * 2) / n;
+      const pointer = -Math.PI/2;
+
+      let rel = pointer - rotation;
+      rel = ((rel % (Math.PI*2)) + (Math.PI*2)) % (Math.PI*2);
+
+      return Math.floor(rel / slice);
+    }
+
+    function setResult(m, meta){
+      $("#resultName").text(m ? m.name : "—");
+      $("#resultMeta").text(meta || "Ready");
+    }
+
+    // --------------------------
+    // Spin animation: fast spin, gradual slow-down derived from delta
+    // --------------------------
+    function spinToIndex(targetIdx, seconds){
+      const n = maps.length;
+      const slice = (Math.PI * 2) / n;
+
+      const pointer = -Math.PI / 2;
+      const targetCenter = (targetIdx + 0.5) * slice;
+
+      const endAligned = pointer - targetCenter;
+
+      const durationMs = Math.max(0.6, seconds) * 1000;
+
+      // Speed feel control
+      const revPerSec = 4.5; // raise to 5.5+ for faster
+      const w = revPerSec * Math.PI * 2; // rad/sec
+
+      const TWO_PI = Math.PI * 2;
+      const norm = (x) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
+
+      const start = rotation;
+
+      // Make a guess end by spinning at constant w for entire duration
+      let guessEnd = start - w * (durationMs / 1000);
+
+      // Adjust guessEnd to be congruent with endAligned mod 2π, then add extra spins
+      const needed = norm(norm(endAligned) - norm(guessEnd));
+      const extraSpins = 6 + Math.floor(Math.random() * 3); // 6–8
+      const finalRotation = guessEnd + needed - extraSpins * TWO_PI;
+
+      // Derive brake time from delta (key change)
+      const minBrakeMs = 1100;                 // more gradual than before
+      const maxBrakeFrac = 0.85;               // allow brake to be most of the animation
+      const maxBrakeMs = durationMs * maxBrakeFrac;
+
+      const totalDelta = Math.abs(finalRotation - start); // radians
+      const recommendedBrakeMs = (totalDelta / (0.70 * w)) * 1000;
+
+      const brakeMs = Math.max(minBrakeMs, Math.min(maxBrakeMs, recommendedBrakeMs));
+      const fastMs = Math.max(0, durationMs - brakeMs);
+
+      spinning = true;
+      $("#spinBtn").prop("disabled", true);
+      $("#resultMeta").text("Spinning…");
+
+      const t0 = performance.now();
+
+      function easeOutSine(p){
+        return Math.sin((p * Math.PI) / 2);
+      }
+
+      function frame(now){
+        const elapsed = now - t0;
+
+        if (elapsed < fastMs){
+          rotation = start - w * (elapsed / 1000);
+          drawWheel();
+          requestAnimationFrame(frame);
+          return;
+        }
+
+        const td = Math.min(brakeMs, elapsed - fastMs);
+        const p = Math.min(1, td / brakeMs);
+        const e = easeOutSine(p);
+
+        const rotAtBrakeStart = start - w * (fastMs / 1000);
+        rotation = rotAtBrakeStart + (finalRotation - rotAtBrakeStart) * e;
+
+        drawWheel();
+
+        if (p < 1){
+          requestAnimationFrame(frame);
+        } else {
+          spinning = false;
+          $("#spinBtn").prop("disabled", false);
+
+          const idx = currentIndexAtPointer();
+          const m = maps[idx];
+          lastResultId = m.id;
+          setResult(m, pinnedId ? "Pinned" : "Random");
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function doSpin(){
+      if (spinning) return;
+
+      const seconds = parseFloat($("#duration").val());
+      const excludeLast = $("#excludeLast").is(":checked");
+
+      let target;
+      if (pinnedId){
+        target = maps.find(m => m.id === pinnedId) || null;
+      } else {
+        const excludeId = excludeLast ? lastResultId : null;
+        target = weightedPick(excludeId);
+      }
+
+      if (!target){
+        setResult(null, "No valid maps (weights all 0?)");
+        return;
+      }
+
+      const targetIdx = maps.findIndex(m => m.id === target.id);
+      spinToIndex(targetIdx, seconds);
+    }
+
+    function getMousePos(evt){
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (evt.clientX - rect.left) * scaleX,
+        y: (evt.clientY - rect.top) * scaleY
+      };
+    }
+
+    function sliceIndexFromPoint(x, y){
+      const dx = x - cx, dy = y - cy;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist > outerR || dist < outerR*0.22) return null;
+
+      let ang = Math.atan2(dy, dx);
+      ang = ((ang % (Math.PI*2)) + (Math.PI*2)) % (Math.PI*2);
+
+      const n = maps.length;
+      const slice = (Math.PI*2)/n;
+
+      let rel = ang - rotation;
+      rel = ((rel % (Math.PI*2)) + (Math.PI*2)) % (Math.PI*2);
+
+      return Math.floor(rel / slice);
+    }
+
+    $(canvas).on("click", function(evt){
+      if (spinning) return;
+      const p = getMousePos(evt);
+      const idx = sliceIndexFromPoint(p.x, p.y);
+      if (idx == null) return;
+
+      const id = maps[idx].id;
+      pinnedId = (pinnedId === id) ? null : id;
+
+      drawWheel();
+      if (pinnedId){
+        const m = maps.find(mm => mm.id === pinnedId);
+        setResult(m, "Pinned (next spin will land here)");
+      } else {
+        setResult(lastResultId ? maps.find(m=>m.id===lastResultId) : null, "Unpinned");
+      }
+    });
+
+    $("#spinBtn").on("click", doSpin);
+
+    $("#resetBtn").on("click", function(){
+      pinnedId = null;
+      lastResultId = null;
+      setResult(null, "Reset");
+      drawWheel();
+    });
+
+    $("#randomizeColorsBtn").on("click", function(){
+      palette = shuffle(palette.slice());
+      drawWheel();
+    });
+
+    $("#duration").on("input change", function(){
+      $("#durationVal").text(parseFloat(this.value).toFixed(1));
+    });
+
+    $(document).on("keydown", function(e){
+      if (e.repeat) return;
+      if (e.code === "Space" || e.code === "Enter"){
+        e.preventDefault();
+        doSpin();
+      } else if (e.key.toLowerCase() === "r"){
+        $("#resetBtn").click();
+      } else if (e.key.toLowerCase() === "c"){
+        $("#randomizeColorsBtn").click();
+      }
+    });
+
+    renderWeights();
+    $("#durationVal").text(parseFloat($("#duration").val()).toFixed(1));
+    drawWheel();
+    setResult(null, "Ready");
+  });
+})();
+</script>
+</body>
+</html>
